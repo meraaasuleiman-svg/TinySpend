@@ -1,9 +1,27 @@
 class Purchase {
-  const Purchase(this.name, this.amountInDirhams, this.category);
+  const Purchase(this.name, this.amountInDirhams, this.category, {this.id});
 
+  factory Purchase.fromMap(Map<String, Object?> row) {
+    return Purchase(
+      row['name'] as String,
+      row['amount'] as int,
+      row['category'] as String,
+      id: row['id'] as int,
+    );
+  }
+
+  final int? id;
   final String name;
   final int amountInDirhams;
   final String category;
+
+  Map<String, Object> toMap(int categoryId) {
+    return {
+      'name': name.trim(),
+      'amount': amountInDirhams,
+      'category_id': categoryId,
+    };
+  }
 
   String get formattedAmount => formatAmount(BigInt.from(amountInDirhams));
 
