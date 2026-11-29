@@ -41,7 +41,7 @@ class PurchaseCard extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      '${purchase.category} · QAR ${purchase.amount.toStringAsFixed(2)}',
+                      '${purchase.category} · QAR ${purchase.formattedAmount}',
                       style: const TextStyle(fontSize: 12),
                     ),
                   ],

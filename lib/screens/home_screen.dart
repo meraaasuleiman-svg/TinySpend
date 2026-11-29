@@ -15,9 +15,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final List<Purchase> _purchases = [
-    const Purchase('Coffee', 15, 'Food'),
-    const Purchase('Bus card', 22, 'Transport'),
-    const Purchase('Snack', 5.50, 'Food'),
+    const Purchase('Coffee', 1500, 'Food'),
+    const Purchase('Bus card', 2200, 'Transport'),
+    const Purchase('Snack', 550, 'Food'),
   ];
 
   Future<void> _openPurchase([Purchase? purchase]) async {
@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete purchase?'),
         content: Text(
-          'Delete ${purchase.name} (QAR ${purchase.amount.toStringAsFixed(2)})?',
+          'Delete ${purchase.name} (QAR ${purchase.formattedAmount})?',
         ),
         actionsAlignment: MainAxisAlignment.start,
         actions: [
@@ -130,10 +130,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     // The Under QAR 20 tab changes the list, but the total always uses all purchases.
-    final total = _purchases.fold<double>(0, (sum, purchase) {
-      return sum + purchase.amount;
+    final total = _purchases.fold(BigInt.zero, (sum, purchase) {
+      return sum + BigInt.from(purchase.amountInDirhams);
     });
-    final underTwenty = _purchases.where((purchase) => purchase.amount < 20);
+    final underTwenty = _purchases.where(
+      (purchase) => purchase.amountInDirhams < 2000,
+    );
 
     return DefaultTabController(
       length: 2,
@@ -182,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           const Text('Total Spent (All)'),
                           const SizedBox(height: 13),
                           Text(
-                            'QAR ${total.toStringAsFixed(2)}',
+                            'QAR ${Purchase.formatAmount(total)}',
                             style: const TextStyle(
                               fontSize: 30,
                               fontWeight: FontWeight.w700,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
 import '../models/purchase.dart';
+import '../models/purchase_validator.dart';
 
 class PurchaseScreen extends StatefulWidget {
   const PurchaseScreen({super.key, this.purchase});
@@ -13,7 +14,7 @@ class PurchaseScreen extends StatefulWidget {
 }
 
 class _PurchaseScreenState extends State<PurchaseScreen> {
-  static const _categories = ['Food', 'Transport', 'Other'];
+  static const _validator = PurchaseValidator();
 
   late final TextEditingController _nameController;
   late final TextEditingController _amountController;
@@ -25,9 +26,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
     super.initState();
     final purchase = widget.purchase;
     _nameController = TextEditingController(text: purchase?.name);
-    _amountController = TextEditingController(
-      text: purchase?.amount.toStringAsFixed(2),
-    );
+    _amountController = TextEditingController(text: purchase?.formattedAmount);
     _category = purchase?.category;
   }
 
@@ -41,19 +40,18 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   void _savePurchase() {
     final name = _nameController.text.trim();
     final amountText = _amountController.text.trim();
-    final amount = double.tryParse(amountText);
+    final amount = _validator.parseAmount(amountText);
     final category = _category;
+    final error = amountText.isEmpty
+        ? PurchaseValidator.requiredFieldsError
+        : _validator.validate(
+            name: name,
+            amountInDirhams: amount,
+            category: category,
+          );
 
-    if (name.isEmpty || amountText.isEmpty || category == null) {
-      setState(() => _error = 'Enter name, amount and category.');
-      return;
-    }
-
-    if (amount == null ||
-        !amount.isFinite ||
-        amount <= 0 ||
-        amount != double.tryParse(amount.toStringAsFixed(2))) {
-      setState(() => _error = 'Enter a positive amount with up to 2 decimals.');
+    if (error != null || amount == null || category == null) {
+      setState(() => _error = error);
       return;
     }
 
@@ -122,7 +120,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                   isExpanded: true,
                   iconEnabledColor: AppColors.green,
                   decoration: _fieldDecoration(label: 'Select category'),
-                  items: _categories.map((category) {
+                  items: PurchaseValidator.categories.map((category) {
                     return DropdownMenuItem(
                       value: category,
                       child: Text(category),
