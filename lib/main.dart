@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'data/purchase_database.dart';
+import 'data/purchase_store.dart';
 import 'screens/home_screen.dart';
 
 void main() {
-  runApp(const TinySpendApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(TinySpendApp(store: PurchaseDatabase()));
 }
 
 class TinySpendApp extends StatelessWidget {
-  const TinySpendApp({super.key});
+  const TinySpendApp({super.key, required this.store});
+
+  final PurchaseStore store;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +58,7 @@ class TinySpendApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const HomeScreen(),
+      home: HomeScreen(store: store),
     );
   }
 }

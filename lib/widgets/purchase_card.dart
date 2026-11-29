@@ -12,8 +12,8 @@ class PurchaseCard extends StatelessWidget {
   });
 
   final Purchase purchase;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {

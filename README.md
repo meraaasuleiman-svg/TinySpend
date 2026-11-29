@@ -17,15 +17,17 @@ The app helps users keep track of small everyday purchases, organize them into c
 
 **Flutter and Dart** for the user interface and navigation.
 
-**SQLite** for local data storage, planned for the database integration phase.
+**SQLite** for local data storage through the Flutter `sqflite` package.
 
 ## Database Design
 
-The database will contain two tables, `categories` and `expenses`, with a one-to-many relationship. Each expense belongs to one category, while a category can contain multiple expenses.
+The database contains two tables, `categories` and `expenses`. Each expense references one category by its ID, and a category can contain multiple expenses. Amounts are stored as whole dirhams, so QAR 15.00 is stored as 1500.
 
 ## Project Status
 
-Currently working on the Flutter frontend, recreating the approved Figma wireframes and implementing screen navigation. Database integration will be completed in a later milestone.
+TinySpend saves purchases locally on Android, iOS, and macOS. A new database starts with Coffee, Bus card, and Snack as examples. Edits and deletions remain saved after the app closes.
+
+Run `flutter test` to check validation, SQLite persistence and constraints, and screen navigation. The SQLite implementation follows the [Flutter cookbook](https://docs.flutter.dev/cookbook/persistence/sqlite).
 
 ## UI Design
 
