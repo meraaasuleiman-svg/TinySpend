@@ -10,6 +10,7 @@ void main() {
     expect(validator.parseAmount('5.5'), 550);
     expect(validator.parseAmount('.25'), 25);
     expect(validator.parseAmount('20'), 2000);
+    expect(validator.parseAmount('20.'), 2000);
     expect(const Purchase('Juice', 5, 'Food').formattedAmount, '0.05');
 
     final total = [10, 20].map(BigInt.from).reduce((a, b) => a + b);
@@ -17,7 +18,21 @@ void main() {
   });
 
   test('rejects invalid amounts and values too large for SQLite', () {
-    for (final input in ['NaN', 'Infinity', '0.001', '-1', '1e2', '1,00']) {
+    for (final input in [
+      '',
+      ' ',
+      '.',
+      'NaN',
+      'Infinity',
+      '0.001',
+      '-1',
+      '+1',
+      '1e2',
+      '1,00',
+      '0x10',
+      '1..2',
+      '1 .2',
+    ]) {
       expect(validator.parseAmount(input), isNull, reason: input);
     }
     expect(validator.parseAmount('92233720368547758.07'), 9223372036854775807);

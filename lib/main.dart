@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
-import 'data/purchase_database.dart';
+import 'data/database_helper.dart';
 import 'data/purchase_store.dart';
 import 'screens/home_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(TinySpendApp(store: PurchaseDatabase()));
+  runApp(TinySpendApp(store: DatabaseHelper.instance));
 }
 
 class TinySpendApp extends StatelessWidget {

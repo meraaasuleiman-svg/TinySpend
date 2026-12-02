@@ -26,8 +26,8 @@ class Purchase {
   String get formattedAmount => formatAmount(BigInt.from(amountInDirhams));
 
   static String formatAmount(BigInt amountInDirhams) {
-    final digits = amountInDirhams.toString().padLeft(3, '0');
-    final decimalPoint = digits.length - 2;
+    String digits = amountInDirhams.toString().padLeft(3, '0');
+    int decimalPoint = digits.length - 2;
     return '${digits.substring(0, decimalPoint)}.${digits.substring(decimalPoint)}';
   }
 }

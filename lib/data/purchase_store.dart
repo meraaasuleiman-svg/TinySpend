@@ -2,6 +2,7 @@ import '../models/purchase.dart';
 
 abstract class PurchaseStore {
   Future<List<Purchase>> getPurchases();
-  Future<Purchase> savePurchase(Purchase purchase);
-  Future<void> deletePurchase(Purchase purchase);
+  Future<int> insertPurchase(Purchase purchase);
+  Future<int> updatePurchase(int id, Purchase purchase);
+  Future<int> deletePurchase(int id);
 }

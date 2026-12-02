@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tinyspend/data/purchase_store.dart';
@@ -179,6 +181,107 @@ void main() {
     expect(find.text('Coffee'), findsOneWidget);
     expect(find.text('QAR 42.50'), findsOneWidget);
   });
+
+  testWidgets(
+    'A successful save followed by a read error retries only the read',
+    (tester) async {
+      final store = _TestPurchaseStore();
+      await _showApp(tester, store);
+
+      await tester.tap(find.byTooltip('Add purchase'));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Tea');
+      await tester.enterText(fields.at(1), '5.00');
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Other').last);
+      await tester.pumpAndSettle();
+
+      store.failLoad = true;
+      await tester.tap(find.text('Save Purchase'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Purchase saved. Could not refresh the list.'),
+        findsOneWidget,
+      );
+      expect(find.text('Could not load purchases.'), findsOneWidget);
+      expect(store.inserts, 1);
+
+      store.failLoad = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tea'), findsOneWidget);
+      expect(find.text('QAR 47.50'), findsOneWidget);
+      expect(store.inserts, 1);
+    },
+  );
+
+  testWidgets('A pending update disables Save and refreshes when it finishes', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final store = _TestPurchaseStore()..pendingWrite = pending;
+    await _showApp(tester, store);
+
+    await tester.tap(find.text('Edit').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Purchase'));
+    await tester.pump();
+
+    final button = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Saving…'),
+    );
+    expect(button.onPressed, isNull);
+    expect(store.updates, 1);
+
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Purchase saved'), findsOneWidget);
+    expect(store.updates, 1);
+  });
+
+  testWidgets(
+    'Deleting the last purchase displays an empty list and zero total',
+    (tester) async {
+      final store = _TestPurchaseStore();
+      store._purchases.removeRange(1, store._purchases.length);
+      await _showApp(tester, store);
+
+      await tester.tap(find.byTooltip('Delete Coffee'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No purchases yet.'), findsOneWidget);
+      expect(find.text('QAR 0.00'), findsOneWidget);
+    },
+  );
+
+  testWidgets('A confirmed deletion followed by a read error is not repeated', (
+    tester,
+  ) async {
+    final store = _TestPurchaseStore();
+    await _showApp(tester, store);
+
+    await tester.tap(find.byTooltip('Delete Coffee'));
+    await tester.pumpAndSettle();
+    store.failLoad = true;
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Purchase deleted. Could not refresh the list.'),
+      findsOneWidget,
+    );
+    expect(store.deletes, 1);
+
+    store.failLoad = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coffee'), findsNothing);
+    expect(find.text('QAR 27.50'), findsOneWidget);
+    expect(store.deletes, 1);
+  });
 }
 
 Future<void> _showApp(WidgetTester tester, [_TestPurchaseStore? store]) async {
@@ -193,6 +296,10 @@ class _TestPurchaseStore implements PurchaseStore {
     const Purchase('Snack', 550, 'Food', id: 3),
   ];
   int _nextId = 4;
+  int inserts = 0;
+  int updates = 0;
+  int deletes = 0;
+  Completer<void>? pendingWrite;
   bool failLoad = false;
   bool failSave = false;
   bool failDelete = false;
@@ -204,26 +311,36 @@ class _TestPurchaseStore implements PurchaseStore {
   }
 
   @override
-  Future<Purchase> savePurchase(Purchase purchase) async {
+  Future<int> insertPurchase(Purchase purchase) async {
     if (failSave) throw StateError('Write failed');
-    final saved = Purchase(
-      purchase.name,
-      purchase.amountInDirhams,
-      purchase.category,
-      id: purchase.id ?? _nextId++,
+    inserts++;
+    final id = _nextId++;
+    _purchases.add(
+      Purchase(
+        purchase.name,
+        purchase.amountInDirhams,
+        purchase.category,
+        id: id,
+      ),
     );
-    final index = _purchases.indexWhere((item) => item.id == saved.id);
-    if (index == -1) {
-      _purchases.add(saved);
-    } else {
-      _purchases[index] = saved;
-    }
-    return saved;
+    return id;
   }
 
   @override
-  Future<void> deletePurchase(Purchase purchase) async {
+  Future<int> updatePurchase(int id, Purchase purchase) async {
+    if (failSave) throw StateError('Write failed');
+    updates++;
+    await pendingWrite?.future;
+    final index = _purchases.indexWhere((item) => item.id == id);
+    _purchases[index] = purchase;
+    return 1;
+  }
+
+  @override
+  Future<int> deletePurchase(int id) async {
     if (failDelete) throw StateError('Delete failed');
-    _purchases.removeWhere((item) => item.id == purchase.id);
+    deletes++;
+    _purchases.removeWhere((item) => item.id == id);
+    return 1;
   }
 }

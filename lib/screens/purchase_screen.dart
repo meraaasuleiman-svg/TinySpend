@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
+import '../data/purchase_store.dart';
 import '../models/purchase.dart';
 import '../models/purchase_validator.dart';
 
 class PurchaseScreen extends StatefulWidget {
-  const PurchaseScreen({super.key, this.purchase, required this.onSave});
+  const PurchaseScreen({super.key, this.purchase, required this.store});
 
   final Purchase? purchase;
-  final Future<Purchase> Function(Purchase) onSave;
+  final PurchaseStore store;
 
   @override
   State<PurchaseScreen> createState() => _PurchaseScreenState();
@@ -26,7 +27,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   @override
   void initState() {
     super.initState();
-    final purchase = widget.purchase;
+    Purchase? purchase = widget.purchase;
     _nameController = TextEditingController(text: purchase?.name);
     _amountController = TextEditingController(text: purchase?.formattedAmount);
     _category = purchase?.category;
@@ -42,11 +43,11 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   Future<void> _savePurchase() async {
     if (_saving) return;
 
-    final name = _nameController.text.trim();
-    final amountText = _amountController.text.trim();
-    final amount = _validator.parseAmount(amountText);
-    final category = _category;
-    final error = amountText.isEmpty
+    String name = _nameController.text.trim();
+    String amountText = _amountController.text.trim();
+    int? amount = _validator.parseAmount(amountText);
+    String? category = _category;
+    String? error = amountText.isEmpty
         ? PurchaseValidator.requiredFieldsError
         : _validator.validate(
             name: name,
@@ -65,17 +66,17 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
     });
 
     try {
-      final purchase = Purchase(
-        name,
-        amount,
-        category,
-        id: widget.purchase?.id,
-      );
-      final saved = await widget.onSave(purchase);
+      int? id = widget.purchase?.id;
+      Purchase purchase = Purchase(name, amount, category, id: id);
+      if (id == null) {
+        await widget.store.insertPurchase(purchase);
+      } else {
+        await widget.store.updatePurchase(id, purchase);
+      }
       if (!mounted) return;
 
-      // Return only after SQLite has saved the purchase.
-      Navigator.pop(context, saved);
+      // Home can refresh once this write has completed.
+      Navigator.pop(context, true);
     } catch (_) {
       if (!mounted) return;
       setState(() {

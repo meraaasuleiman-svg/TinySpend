@@ -20,7 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Purchase> _purchases = [];
   bool _loading = true;
   bool _loadFailed = false;
-  bool _deleting = false;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -28,20 +28,25 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadPurchases();
   }
 
-  Future<void> _loadPurchases() async {
+  Future<bool> _loadPurchases() async {
     try {
-      final purchases = await widget.store.getPurchases();
-      if (!mounted) return;
+      List<Purchase> purchases = await widget.store.getPurchases();
+      if (!mounted) return false;
       setState(() {
         _purchases = purchases;
         _loading = false;
+        _loadFailed = false;
+        _busy = false;
       });
+      return true;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _loading = false;
         _loadFailed = true;
+        _busy = false;
       });
+      return false;
     }
   }
 
@@ -54,43 +59,44 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openPurchase([Purchase? purchase]) async {
+    if (_busy) return;
     // Keep the Home confirmation from covering the purchase form.
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    final saved = await Navigator.push<Purchase>(
+    bool? saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (context) => PurchaseScreen(
-          purchase: purchase,
-          onSave: widget.store.savePurchase,
-        ),
+        builder: (context) =>
+            PurchaseScreen(purchase: purchase, store: widget.store),
       ),
     );
 
-    // Going back without saving leaves the list alone.
-    if (!mounted || saved == null) return;
+    if (!mounted || saved != true) return;
+    setState(() => _busy = true);
+    bool refreshed = await _loadPurchases();
+    if (!mounted) return;
+    if (refreshed) {
+      _showMessage('Purchase saved', color: const Color(0xFF304338));
+    } else {
+      _showMessage('Purchase saved. Could not refresh the list.');
+    }
+  }
 
-    setState(() {
-      final index = _purchases.indexWhere((item) => item.id == saved.id);
-      if (index == -1) {
-        _purchases.add(saved);
-      } else {
-        _purchases[index] = saved;
-      }
-    });
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Purchase saved'),
-          backgroundColor: Color(0xFF304338),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+  void _showMessage(String message, {Color? color}) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _deletePurchase(Purchase purchase) async {
-    final confirmed = await showDialog<bool>(
+    int? id = purchase.id;
+    if (id == null || _busy) return;
+
+    bool? confirmed = await showDialog<bool>(
       context: context,
       barrierColor: Colors.black38,
       builder: (dialogContext) => AlertDialog(
@@ -117,25 +123,23 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
 
-    if (!mounted || confirmed != true || _deleting) return;
-    setState(() => _deleting = true);
+    if (!mounted || confirmed != true || _busy) return;
+    setState(() => _busy = true);
 
     try {
-      await widget.store.deletePurchase(purchase);
-      if (!mounted) return;
-      setState(() => _purchases.removeWhere((item) => item.id == purchase.id));
+      await widget.store.deletePurchase(id);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Could not delete this purchase. Please try again.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    } finally {
-      if (mounted) setState(() => _deleting = false);
+      setState(() => _busy = false);
+      _showMessage('Could not delete this purchase. Please try again.');
+      return;
+    }
+
+    if (!mounted) return;
+    bool refreshed = await _loadPurchases();
+    if (!mounted) return;
+    if (!refreshed) {
+      _showMessage('Purchase deleted. Could not refresh the list.');
     }
   }
 
@@ -175,11 +179,29 @@ class _HomeScreenState extends State<HomeScreen> {
         return PurchaseCard(
           key: ValueKey(purchase.id),
           purchase: purchase,
-          onEdit: _deleting ? null : () => _openPurchase(purchase),
-          onDelete: _deleting ? null : () => _deletePurchase(purchase),
+          onEdit: _busy ? null : () => _openPurchase(purchase),
+          onDelete: _busy ? null : () => _deletePurchase(purchase),
         );
       },
     );
+  }
+
+  BigInt _totalSpending() {
+    BigInt total = BigInt.zero;
+    for (Purchase purchase in _purchases) {
+      total += BigInt.from(purchase.amountInDirhams);
+    }
+    return total;
+  }
+
+  List<Purchase> _purchasesUnderTwenty() {
+    List<Purchase> purchases = [];
+    for (Purchase purchase in _purchases) {
+      if (purchase.amountInDirhams < 2000) {
+        purchases.add(purchase);
+      }
+    }
+    return purchases;
   }
 
   Widget _buildBody() {
@@ -208,13 +230,8 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    // The Under QAR 20 tab changes the list, but the total always uses all purchases.
-    final total = _purchases.fold(BigInt.zero, (sum, purchase) {
-      return sum + BigInt.from(purchase.amountInDirhams);
-    });
-    final underTwenty = _purchases.where(
-      (purchase) => purchase.amountInDirhams < 2000,
-    );
+    BigInt total = _totalSpending();
+    List<Purchase> underTwenty = _purchasesUnderTwenty();
 
     return Center(
       child: ConstrainedBox(
@@ -268,10 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: TabBarView(
                   children: [
                     _purchaseList(_purchases, 'No purchases yet.'),
-                    _purchaseList(
-                      underTwenty.toList(),
-                      'No purchases under QAR 20.',
-                    ),
+                    _purchaseList(underTwenty, 'No purchases under QAR 20.'),
                   ],
                 ),
               ),
@@ -301,7 +315,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.only(right: 2, bottom: 16),
           child: FloatingActionButton(
             tooltip: 'Add purchase',
-            onPressed: _loading || _loadFailed || _deleting
+            onPressed: _loading || _loadFailed || _busy
                 ? null
                 : () => _openPurchase(),
             backgroundColor: AppColors.green,

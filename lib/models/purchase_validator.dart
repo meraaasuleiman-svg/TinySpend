@@ -5,17 +5,23 @@ class PurchaseValidator {
   static const requiredFieldsError = 'Enter name, amount and category.';
   static const amountError = 'Enter a positive amount with up to 2 decimals.';
 
-  static final _amountPattern = RegExp(
-    r'^([0-9]+)(?:\.([0-9]{0,2}))?$|^\.([0-9]{1,2})$',
-  );
-
   int? parseAmount(String input) {
-    final match = _amountPattern.firstMatch(input.trim());
-    if (match == null) return null;
+    List<String> parts = input.trim().split('.');
+    if (parts.length > 2) return null;
 
-    // Store hundredths of a riyal so adding prices stays exact.
-    final riyals = match.group(1) ?? '0';
-    final dirhams = match.group(2) ?? match.group(3) ?? '';
+    String riyals = parts.first;
+    String dirhams = parts.length == 2 ? parts[1] : '';
+    if (dirhams.length > 2) return null;
+
+    String digits = riyals + dirhams;
+    if (digits.isEmpty) return null;
+    for (int i = 0; i < digits.length; i++) {
+      int digit = digits.codeUnitAt(i);
+      if (digit < 48 || digit > 57) return null; // Codes for '0' through '9'.
+    }
+
+    // Join the digits before parsing so we stay within SQLite's integer range.
+    if (riyals.isEmpty) riyals = '0';
     return int.tryParse('$riyals${dirhams.padRight(2, '0')}');
   }
 
