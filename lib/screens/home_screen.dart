@@ -68,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_busy) {
       return;
     }
-    // Keep the Home confirmation from covering the purchase form.
+    // Keep the old save message from covering the form.
     ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     messenger.removeCurrentSnackBar();
     MaterialPageRoute<bool> route = MaterialPageRoute<bool>(
@@ -78,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     bool? saved = await Navigator.push<bool>(context, route);
 
+    // Back returns no result, so reload only after a confirmed save.
     if (!mounted || saved != true) {
       return;
     }
@@ -115,6 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     bool? confirmed = await _confirmDeletion(purchase);
 
+    // Canceling or dismissing the dialog leaves the purchase in place.
     if (!mounted || confirmed != true || _busy) {
       return;
     }
@@ -183,6 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openAbout() {
+    // Close the drawer before showing About.
     Navigator.pop(context);
     showDialog<void>(
       context: context,
@@ -244,6 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Use BigInt so the total can exceed SQLite's limit for one purchase.
   BigInt _totalSpending() {
     BigInt total = BigInt.zero;
     for (Purchase purchase in _purchases) {
@@ -252,6 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return total;
   }
 
+  // QAR 20 is 2,000 dirhams. Exactly QAR 20 stays outside this tab.
   List<Purchase> _purchasesUnderTwenty() {
     List<Purchase> purchases = [];
     for (Purchase purchase in _purchases) {

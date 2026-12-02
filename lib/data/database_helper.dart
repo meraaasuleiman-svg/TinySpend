@@ -8,6 +8,7 @@ import 'purchase_store.dart';
 class DatabaseHelper implements PurchaseStore {
   DatabaseHelper._init() : _factory = databaseFactory, _databasePath = null;
 
+  // Tests can use a separate database file.
   DatabaseHelper.forTesting(this._factory, this._databasePath);
 
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -28,7 +29,7 @@ class DatabaseHelper implements PurchaseStore {
       filePath,
       options: OpenDatabaseOptions(
         version: 1,
-        // SQLite checks foreign keys only when the connection enables them.
+        // Enable foreign keys for each new connection.
         onConfigure: (Database db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -37,6 +38,7 @@ class DatabaseHelper implements PurchaseStore {
     );
   }
 
+  // Share one database connection, even while it is still opening.
   Future<Database> get database async {
     Future<Database>? opening = _opening;
     if (opening == null) {
@@ -47,6 +49,7 @@ class DatabaseHelper implements PurchaseStore {
     try {
       return await opening;
     } catch (_) {
+      // Clear the failed open so the next call can try again.
       if (identical(_opening, opening)) {
         _opening = null;
       }
@@ -79,20 +82,20 @@ class DatabaseHelper implements PurchaseStore {
       categoryIds[category] = categoryId;
     }
 
-    // These examples are added when the database is first created.
+    // Add sample purchases only when SQLite creates the database.
     const List<Purchase> examples = [
       Purchase('Coffee', 1500, 'Food'),
       Purchase('Bus card', 2200, 'Transport'),
       Purchase('Snack', 550, 'Food'),
     ];
     for (Purchase purchase in examples) {
-      // Every seed purchase uses a category inserted above.
       int categoryId = categoryIds[purchase.category]!;
       Map<String, Object> values = purchase.toMap(categoryId);
       await db.insert('expenses', values);
     }
   }
 
+  // Read each purchase with its category name for display.
   @override
   Future<List<Purchase>> getPurchases() async {
     Database db = await database;
@@ -111,6 +114,7 @@ class DatabaseHelper implements PurchaseStore {
     return purchases;
   }
 
+  // Check the purchase and find its category ID before saving.
   Future<Map<String, Object>> _purchaseValues(
     Database db,
     Purchase purchase,

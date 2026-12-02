@@ -1,5 +1,6 @@
 import '../models/purchase.dart';
 
+// The screens use this interface with SQLite or a test store.
 abstract class PurchaseStore {
   Future<List<Purchase>> getPurchases();
   Future<int> insertPurchase(Purchase purchase);

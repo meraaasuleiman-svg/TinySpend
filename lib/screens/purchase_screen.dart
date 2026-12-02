@@ -75,6 +75,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
     });
 
     try {
+      // A new purchase has no database ID yet.
       int? id = widget.purchase?.id;
       Purchase purchase = Purchase(name, amount, category, id: id);
       if (id == null) {
@@ -86,7 +87,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         return;
       }
 
-      // Home can refresh once this write has completed.
+      // Return true so Home reloads the list after the write.
       Navigator.pop(context, true);
     } catch (_) {
       if (!mounted) {

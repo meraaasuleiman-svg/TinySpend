@@ -6,6 +6,7 @@ class PurchaseValidator {
   static const String amountError =
       'Enter a positive amount with up to 2 decimals.';
 
+  // Work with decimal digits directly to avoid rounding errors.
   int? parseAmount(String input) {
     String trimmedInput = input.trim();
     List<String> parts = trimmedInput.split('.');
@@ -28,17 +29,18 @@ class PurchaseValidator {
     if (digits.isEmpty) {
       return null;
     }
+    // These character codes only allow the digits '0' through '9'.
     for (int i = 0; i < digits.length; i++) {
       int digit = digits.codeUnitAt(i);
       if (digit < 48 || digit > 57) {
-        return null; // Codes for '0' through '9'.
+        return null;
       }
     }
 
     if (riyals.isEmpty) {
       riyals = '0';
     }
-    // Parse the full amount in dirhams so overflow returns null.
+    // tryParse returns null if the amount is too large to store.
     String paddedDirhams = dirhams.padRight(2, '0');
     String amountInDirhams = riyals + paddedDirhams;
     return int.tryParse(amountInDirhams);
