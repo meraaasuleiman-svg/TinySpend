@@ -1,15 +1,14 @@
 class Purchase {
   const Purchase(this.name, this.amountInDirhams, this.category, {this.id});
 
-// we put factory constructor bcz we want to return the instance of the class
-// as well as the database needs to return the data as a map when its retreiving from database
+  // Cast the values from the database map to the types the model needs.
   factory Purchase.fromMap(Map<String, Object?> row) {
-    return Purchase(
-      row['name'] as String, // we are type casting bcz we tell dart thats the expected value for the retrieved value
-      row['amount'] as int,
-      row['category'] as String,
-      id: row['id'] as int,
-    );
+    String name = row['name'] as String;
+    int amountInDirhams = row['amount'] as int;
+    String category = row['category'] as String;
+    int id = row['id'] as int;
+
+    return Purchase(name, amountInDirhams, category, id: id);
   }
 
   final int? id;
@@ -17,8 +16,8 @@ class Purchase {
   final int amountInDirhams;
   final String category;
 
-// database needs the object sent to be in a map to understand
-  Map<String, Object> toMap(int categoryId) { //  we store the categoryId and not the name
+  // The database map stores the category ID rather than its name.
+  Map<String, Object> toMap(int categoryId) {
     return {
       'name': name.trim(),
       'amount': amountInDirhams,
@@ -26,11 +25,19 @@ class Purchase {
     };
   }
 
-  String get formattedAmount => formatAmount(BigInt.from(amountInDirhams));
+  String get formattedAmount {
+    BigInt amount = BigInt.from(amountInDirhams);
+    return formatAmount(amount);
+  }
 
   static String formatAmount(BigInt amountInDirhams) {
-    String digits = amountInDirhams.toString().padLeft(3, '0'); // converts the int to a string then it works to make sure it has 3 digits
-    int decimalPoint = digits.length - 2; // then it looks for the decimal point 
-    return '${digits.substring(0, decimalPoint)}.${digits.substring(decimalPoint)}';
+    String digits = amountInDirhams.toString();
+    // Keep at least one digit before the two dirham digits.
+    String paddedDigits = digits.padLeft(3, '0');
+    int decimalPoint = paddedDigits.length - 2;
+    String riyals = paddedDigits.substring(0, decimalPoint);
+    String dirhams = paddedDigits.substring(decimalPoint);
+
+    return '$riyals.$dirhams';
   }
 }

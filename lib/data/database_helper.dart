@@ -12,33 +12,44 @@ class DatabaseHelper implements PurchaseStore {
 
   static final DatabaseHelper instance = DatabaseHelper._init();
 
-  static const _validator = PurchaseValidator();
+  static const PurchaseValidator _validator = PurchaseValidator();
   final DatabaseFactory _factory;
   final String? _databasePath;
   Future<Database>? _opening;
 
   Future<Database> _initDB() async {
-    String filePath =
-        _databasePath ??
-        path.join(await _factory.getDatabasesPath(), 'tinyspend.db');
+    String? filePath = _databasePath;
+    if (filePath == null) {
+      String databaseDirectory = await _factory.getDatabasesPath();
+      filePath = path.join(databaseDirectory, 'tinyspend.db');
+    }
 
     return _factory.openDatabase(
       filePath,
       options: OpenDatabaseOptions(
         version: 1,
         // SQLite checks foreign keys only when the connection enables them.
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onConfigure: (Database db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+        },
         onCreate: _createDB,
       ),
     );
   }
 
   Future<Database> get database async {
-    Future<Database> opening = _opening ??= _initDB();
+    Future<Database>? opening = _opening;
+    if (opening == null) {
+      opening = _initDB();
+      _opening = opening;
+    }
+
     try {
       return await opening;
     } catch (_) {
-      if (identical(_opening, opening)) _opening = null;
+      if (identical(_opening, opening)) {
+        _opening = null;
+      }
       rethrow;
     }
   }
@@ -64,7 +75,8 @@ class DatabaseHelper implements PurchaseStore {
 
     Map<String, int> categoryIds = {};
     for (String category in PurchaseValidator.categories) {
-      categoryIds[category] = await db.insert('categories', {'name': category});
+      int categoryId = await db.insert('categories', {'name': category});
+      categoryIds[category] = categoryId;
     }
 
     // These examples are added when the database is first created.
@@ -74,10 +86,10 @@ class DatabaseHelper implements PurchaseStore {
       Purchase('Snack', 550, 'Food'),
     ];
     for (Purchase purchase in examples) {
-      await db.insert(
-        'expenses',
-        purchase.toMap(categoryIds[purchase.category]!),
-      );
+      // Every seed purchase uses a category inserted above.
+      int categoryId = categoryIds[purchase.category]!;
+      Map<String, Object> values = purchase.toMap(categoryId);
+      await db.insert('expenses', values);
     }
   }
 
@@ -93,7 +105,8 @@ class DatabaseHelper implements PurchaseStore {
     ''');
     List<Purchase> purchases = [];
     for (Map<String, Object?> row in rows) {
-      purchases.add(Purchase.fromMap(row));
+      Purchase purchase = Purchase.fromMap(row);
+      purchases.add(purchase);
     }
     return purchases;
   }
@@ -107,7 +120,9 @@ class DatabaseHelper implements PurchaseStore {
       amountInDirhams: purchase.amountInDirhams,
       category: purchase.category,
     );
-    if (error != null) throw ArgumentError(error);
+    if (error != null) {
+      throw ArgumentError(error);
+    }
 
     List<Map<String, Object?>> categories = await db.query(
       'categories',
@@ -116,7 +131,9 @@ class DatabaseHelper implements PurchaseStore {
       whereArgs: [purchase.category],
       limit: 1,
     );
-    if (categories.isEmpty) throw StateError('Purchase category is missing.');
+    if (categories.isEmpty) {
+      throw StateError('Purchase category is missing.');
+    }
 
     int categoryId = categories.first['id'] as int;
     return purchase.toMap(categoryId);
@@ -134,7 +151,9 @@ class DatabaseHelper implements PurchaseStore {
 
   @override
   Future<int> updatePurchase(int id, Purchase purchase) async {
-    if (purchase.id != id) throw ArgumentError('Purchase ID does not match.');
+    if (purchase.id != id) {
+      throw ArgumentError('Purchase ID does not match.');
+    }
 
     Database db = await database;
     Map<String, Object> values = await _purchaseValues(db, purchase);
@@ -144,7 +163,9 @@ class DatabaseHelper implements PurchaseStore {
       where: 'id = ?',
       whereArgs: [id],
     );
-    if (changed == 0) throw StateError('Purchase was not found.');
+    if (changed == 0) {
+      throw StateError('Purchase was not found.');
+    }
     return changed;
   }
 
@@ -152,13 +173,17 @@ class DatabaseHelper implements PurchaseStore {
   Future<int> deletePurchase(int id) async {
     Database db = await database;
     int changed = await db.delete('expenses', where: 'id = ?', whereArgs: [id]);
-    if (changed == 0) throw StateError('Purchase was not found.');
+    if (changed == 0) {
+      throw StateError('Purchase was not found.');
+    }
     return changed;
   }
 
   Future<void> close() async {
     Future<Database>? opening = _opening;
-    if (opening == null) return;
+    if (opening == null) {
+      return;
+    }
     Database db = await opening;
     await db.close();
     _opening = null;

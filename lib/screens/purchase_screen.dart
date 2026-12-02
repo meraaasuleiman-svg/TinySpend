@@ -12,11 +12,13 @@ class PurchaseScreen extends StatefulWidget {
   final PurchaseStore store;
 
   @override
-  State<PurchaseScreen> createState() => _PurchaseScreenState();
+  State<PurchaseScreen> createState() {
+    return _PurchaseScreenState();
+  }
 }
 
 class _PurchaseScreenState extends State<PurchaseScreen> {
-  static const _validator = PurchaseValidator();
+  static const PurchaseValidator _validator = PurchaseValidator();
 
   late final TextEditingController _nameController;
   late final TextEditingController _amountController;
@@ -41,22 +43,29 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   }
 
   Future<void> _savePurchase() async {
-    if (_saving) return;
+    if (_saving) {
+      return;
+    }
 
     String name = _nameController.text.trim();
     String amountText = _amountController.text.trim();
     int? amount = _validator.parseAmount(amountText);
     String? category = _category;
-    String? error = amountText.isEmpty
-        ? PurchaseValidator.requiredFieldsError
-        : _validator.validate(
-            name: name,
-            amountInDirhams: amount,
-            category: category,
-          );
+    String? error;
+    if (amountText.isEmpty) {
+      error = PurchaseValidator.requiredFieldsError;
+    } else {
+      error = _validator.validate(
+        name: name,
+        amountInDirhams: amount,
+        category: category,
+      );
+    }
 
     if (error != null || amount == null || category == null) {
-      setState(() => _error = error);
+      setState(() {
+        _error = error;
+      });
       return;
     }
 
@@ -73,12 +82,16 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       } else {
         await widget.store.updatePurchase(id, purchase);
       }
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
 
       // Home can refresh once this write has completed.
       Navigator.pop(context, true);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _saving = false;
         _error = 'Could not save this purchase. Please try again.';
@@ -87,7 +100,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   }
 
   InputDecoration _fieldDecoration({String? hint, String? label}) {
-    final border = OutlineInputBorder(
+    OutlineInputBorder border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(9),
       borderSide: const BorderSide(color: AppColors.fieldBorder),
     );
@@ -105,18 +118,47 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
     );
   }
 
+  List<DropdownMenuItem<String>> _categoryItems() {
+    List<DropdownMenuItem<String>> items = [];
+    for (String category in PurchaseValidator.categories) {
+      items.add(
+        DropdownMenuItem<String>(value: category, child: Text(category)),
+      );
+    }
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
-    const labelStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+    const TextStyle labelStyle = TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+    );
+
+    String title;
+    if (widget.purchase == null) {
+      title = 'Add Purchase';
+    } else {
+      title = 'Edit Purchase';
+    }
+
+    String saveLabel;
+    VoidCallback? onSave;
+    ValueChanged<String?>? onCategoryChanged;
+    if (_saving) {
+      saveLabel = 'Saving…';
+    } else {
+      saveLabel = 'Save Purchase';
+      onSave = _savePurchase;
+      onCategoryChanged = (String? value) {
+        _category = value;
+      };
+    }
 
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            widget.purchase == null ? 'Add Purchase' : 'Edit Purchase',
-          ),
-        ),
+        appBar: AppBar(title: Text(title)),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -153,13 +195,8 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                     isExpanded: true,
                     iconEnabledColor: AppColors.green,
                     decoration: _fieldDecoration(label: 'Select category'),
-                    items: PurchaseValidator.categories.map((category) {
-                      return DropdownMenuItem(
-                        value: category,
-                        child: Text(category),
-                      );
-                    }).toList(),
-                    onChanged: _saving ? null : (value) => _category = value,
+                    items: _categoryItems(),
+                    onChanged: onCategoryChanged,
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
@@ -176,8 +213,8 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size.fromHeight(54),
                     ),
-                    onPressed: _saving ? null : _savePurchase,
-                    child: Text(_saving ? 'Saving…' : 'Save Purchase'),
+                    onPressed: onSave,
+                    child: Text(saveLabel),
                   ),
                 ],
               ),

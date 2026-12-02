@@ -36,7 +36,9 @@ class AppDrawer extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Close menu',
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
                     icon: const Icon(Icons.close, size: 18),
                   ),
                 ],

@@ -13,7 +13,9 @@ class HomeScreen extends StatefulWidget {
   final PurchaseStore store;
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() {
+    return _HomeScreenState();
+  }
 }
 
 class _HomeScreenState extends State<HomeScreen> {
@@ -31,7 +33,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<bool> _loadPurchases() async {
     try {
       List<Purchase> purchases = await widget.store.getPurchases();
-      if (!mounted) return false;
+      if (!mounted) {
+        return false;
+      }
       setState(() {
         _purchases = purchases;
         _loading = false;
@@ -40,7 +44,9 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       return true;
     } catch (_) {
-      if (!mounted) return false;
+      if (!mounted) {
+        return false;
+      }
       setState(() {
         _loading = false;
         _loadFailed = true;
@@ -59,21 +65,29 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openPurchase([Purchase? purchase]) async {
-    if (_busy) return;
+    if (_busy) {
+      return;
+    }
     // Keep the Home confirmation from covering the purchase form.
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    bool? saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (context) =>
-            PurchaseScreen(purchase: purchase, store: widget.store),
-      ),
+    ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    messenger.removeCurrentSnackBar();
+    MaterialPageRoute<bool> route = MaterialPageRoute<bool>(
+      builder: (BuildContext context) {
+        return PurchaseScreen(purchase: purchase, store: widget.store);
+      },
     );
+    bool? saved = await Navigator.push<bool>(context, route);
 
-    if (!mounted || saved != true) return;
-    setState(() => _busy = true);
+    if (!mounted || saved != true) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+    });
     bool refreshed = await _loadPurchases();
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     if (refreshed) {
       _showMessage('Purchase saved', color: const Color(0xFF304338));
     } else {
@@ -82,8 +96,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showMessage(String message, {Color? color}) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
         content: Text(message),
         backgroundColor: color,
@@ -94,53 +109,77 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _deletePurchase(Purchase purchase) async {
     int? id = purchase.id;
-    if (id == null || _busy) return;
+    if (id == null || _busy) {
+      return;
+    }
 
-    bool? confirmed = await showDialog<bool>(
-      context: context,
-      barrierColor: Colors.black38,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete purchase?'),
-        content: Text(
-          'Delete ${purchase.name} (QAR ${purchase.formattedAmount})?',
-        ),
-        actionsAlignment: MainAxisAlignment.start,
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFF2F2EF),
-              foregroundColor: AppColors.text,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.red),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+    bool? confirmed = await _confirmDeletion(purchase);
 
-    if (!mounted || confirmed != true || _busy) return;
-    setState(() => _busy = true);
+    if (!mounted || confirmed != true || _busy) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+    });
 
     try {
       await widget.store.deletePurchase(id);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _busy = false);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _busy = false;
+      });
       _showMessage('Could not delete this purchase. Please try again.');
       return;
     }
 
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     bool refreshed = await _loadPurchases();
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     if (!refreshed) {
       _showMessage('Purchase deleted. Could not refresh the list.');
     }
+  }
+
+  Future<bool?> _confirmDeletion(Purchase purchase) {
+    return showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black38,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete purchase?'),
+          content: Text(
+            'Delete ${purchase.name} (QAR ${purchase.formattedAmount})?',
+          ),
+          actionsAlignment: MainAxisAlignment.start,
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFF2F2EF),
+                foregroundColor: AppColors.text,
+              ),
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.red),
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _openAbout() {
@@ -148,21 +187,25 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog<void>(
       context: context,
       barrierColor: const Color(0x55263B2D),
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('About TinySpend', textAlign: TextAlign.center),
-        content: const Text(
-          'A simple offline app to track small purchases in QAR.',
-          textAlign: TextAlign.center,
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(minimumSize: const Size(120, 40)),
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('About TinySpend', textAlign: TextAlign.center),
+          content: const Text(
+            'A simple offline app to track small purchases in QAR.',
+            textAlign: TextAlign.center,
           ),
-        ],
-      ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(minimumSize: const Size(120, 40)),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -174,15 +217,30 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView.builder(
       padding: const EdgeInsets.only(top: 20, bottom: 84),
       itemCount: purchases.length,
-      itemBuilder: (context, index) {
-        final purchase = purchases[index];
-        return PurchaseCard(
-          key: ValueKey(purchase.id),
-          purchase: purchase,
-          onEdit: _busy ? null : () => _openPurchase(purchase),
-          onDelete: _busy ? null : () => _deletePurchase(purchase),
-        );
+      itemBuilder: (BuildContext context, int index) {
+        Purchase purchase = purchases[index];
+        return _purchaseCard(purchase);
       },
+    );
+  }
+
+  PurchaseCard _purchaseCard(Purchase purchase) {
+    VoidCallback? onEdit;
+    VoidCallback? onDelete;
+    if (!_busy) {
+      onEdit = () {
+        _openPurchase(purchase);
+      };
+      onDelete = () {
+        _deletePurchase(purchase);
+      };
+    }
+
+    return PurchaseCard(
+      key: ValueKey(purchase.id),
+      purchase: purchase,
+      onEdit: onEdit,
+      onDelete: onDelete,
     );
   }
 
@@ -298,6 +356,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    VoidCallback? onAddPurchase;
+    if (!_loading && !_loadFailed && !_busy) {
+      onAddPurchase = _openPurchase;
+    }
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -308,16 +371,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         drawer: AppDrawer(
-          onHome: () => Navigator.pop(context),
+          onHome: () {
+            Navigator.pop(context);
+          },
           onAbout: _openAbout,
         ),
         floatingActionButton: Padding(
           padding: const EdgeInsets.only(right: 2, bottom: 16),
           child: FloatingActionButton(
             tooltip: 'Add purchase',
-            onPressed: _loading || _loadFailed || _busy
-                ? null
-                : () => _openPurchase(),
+            onPressed: onAddPurchase,
             backgroundColor: AppColors.green,
             foregroundColor: Colors.white,
             elevation: 0,
